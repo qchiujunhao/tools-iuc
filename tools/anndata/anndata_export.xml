@@ -12,7 +12,8 @@
     <configfiles>
         <configfile name="script_file"><![CDATA[
 @CMD_imports@
-adata = ad.read_h5ad('$input', backed='r')
+## write_csvs cannot convert a backed sparse X, so read into memory
+adata = ad.read_h5ad('$input')
 adata.write_csvs('.', sep="\t", skip_data = False)
     ]]></configfile>
     </configfiles>
@@ -40,6 +41,37 @@ adata.write_csvs('.', sep="\t", skip_data = False)
             <output name="tabular_obsm" value="export.krumsiek11.obsm.tabular" ftype="tabular"/>
             <output name="tabular_var" value="export.krumsiek11.var.tabular" ftype="tabular"/>
             <output name="tabular_varm" value="export.krumsiek11.varm.tabular" ftype="tabular"/>
+        </test>
+        <test expect_num_outputs="5">
+            <!-- sparse (CSR) X -->
+            <param name="input" value="sparse_csr_X.h5ad"/>
+            <output name="tabular_x" ftype="tabular">
+                <assert_contents>
+                    <has_n_lines n="4"/>
+                    <has_line line="0.0&#9;1.0&#9;0.0"/>
+                    <has_line line="4.0&#9;0.0&#9;5.0"/>
+                </assert_contents>
+            </output>
+            <output name="tabular_obs" ftype="tabular">
+                <assert_contents>
+                    <has_line line="cell4&#9;B"/>
+                </assert_contents>
+            </output>
+            <output name="tabular_obsm" ftype="tabular">
+                <assert_contents>
+                    <has_n_lines n="5"/>
+                </assert_contents>
+            </output>
+            <output name="tabular_var" ftype="tabular">
+                <assert_contents>
+                    <has_line line="gene3&#9;G3"/>
+                </assert_contents>
+            </output>
+            <output name="tabular_varm" ftype="tabular">
+                <assert_contents>
+                    <has_n_lines n="4"/>
+                </assert_contents>
+            </output>
         </test>
     </tests>
     <help><![CDATA[
