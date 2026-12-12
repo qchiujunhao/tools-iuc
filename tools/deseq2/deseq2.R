@@ -564,6 +564,28 @@ if (!is.null(opt$count_matrix_mode)) {
 } else {
     filenames_in <- unname(unlist(factor_list[[1]][[2]]))
     labs <- unname(unlist(filenames_to_labels[basename(filenames_in)]))
+    # Each sample needs its own count file, and the dataset names become the
+    # sample names, so both must be unique.
+    dup_files <- unique(filenames_in[duplicated(filenames_in)])
+    if (length(dup_files) > 0) {
+        stop(
+            "The same dataset was selected for more than one sample: ",
+            paste(sQuote(unlist(filenames_to_labels[basename(dup_files)])), collapse = ", "),
+            ". Select each count file only once across the levels of factor ",
+            sQuote(trim(factor_list[[1]][[1]])), ".",
+            call. = FALSE
+        )
+    }
+    dup_labs <- unique(labs[duplicated(labs)])
+    if (length(dup_labs) > 0) {
+        stop(
+            "Sample names must be unique, but more than one count file is named ",
+            paste(sQuote(dup_labs), collapse = ", "),
+            ". DESeq2 uses the dataset names (collection element identifiers) ",
+            "as sample names; rename the datasets so that each name is unique.",
+            call. = FALSE
+        )
+    }
     sample_table <- data.frame(
         sample = basename(filenames_in),
         filename = filenames_in,

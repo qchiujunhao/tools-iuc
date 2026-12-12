@@ -1515,6 +1515,76 @@ Rscript '${__tool_directory__}/deseq2.R'
                 <has_text text="Term 'treatment:sequencing' resolved to model coefficient 'sequencingpaired.treatmentTreated'"/>
             </assert_stdout>
         </test>
+        <!-- Test that a dataset used for two samples gives a clear error -->
+        <test expect_failure="true" expect_exit_code="1">
+            <param name="select_data|how" value="group_tags"/>
+            <param name="select_data|countsFile">
+                <collection type="list">
+                    <element name="treat1" value="GSM461179_treat_single.counts" tags="group:primary:treated"/>
+                    <element name="treat2" value="GSM461180_treat_paired.counts" tags="group:primary:treated,group:primary:untreated"/>
+                    <element name="untreat1" value="GSM461176_untreat_single.counts" tags="group:primary:untreated"/>
+                </collection>
+            </param>
+            <conditional name="select_data">
+                <repeat name="rep_factorName">
+                    <param name="factorName" value="Treatment"/>
+                    <repeat name="rep_factorLevel">
+                        <param name="factorLevel" value="Treated"/>
+                        <param name="groups" value="primary:treated"/>
+                    </repeat>
+                    <repeat name="rep_factorLevel">
+                        <param name="factorLevel" value="Untreated"/>
+                        <param name="groups" value="primary:untreated"/>
+                    </repeat>
+                </repeat>
+            </conditional>
+            <section name="output_options">
+                <param name="output_selector" value_json="[]"/>
+            </section>
+            <assert_stderr>
+                <has_text text="The same dataset was selected for more than one sample: 'treat2'"/>
+            </assert_stderr>
+        </test>
+        <!-- Test that repeated sample names (here the inner element identifiers
+        of a nested collection) give a clear error -->
+        <test expect_failure="true" expect_exit_code="1">
+            <param name="select_data|how" value="group_tags"/>
+            <param name="select_data|countsFile">
+                <collection type="list:list">
+                    <element name="treated">
+                        <collection type="list">
+                            <element name="rep1" value="GSM461179_treat_single.counts" tags="group:primary:treated"/>
+                            <element name="rep2" value="GSM461180_treat_paired.counts" tags="group:primary:treated"/>
+                        </collection>
+                    </element>
+                    <element name="untreated">
+                        <collection type="list">
+                            <element name="rep1" value="GSM461176_untreat_single.counts" tags="group:primary:untreated"/>
+                            <element name="rep2" value="GSM461177_untreat_paired.counts" tags="group:primary:untreated"/>
+                        </collection>
+                    </element>
+                </collection>
+            </param>
+            <conditional name="select_data">
+                <repeat name="rep_factorName">
+                    <param name="factorName" value="Treatment"/>
+                    <repeat name="rep_factorLevel">
+                        <param name="factorLevel" value="Treated"/>
+                        <param name="groups" value="primary:treated"/>
+                    </repeat>
+                    <repeat name="rep_factorLevel">
+                        <param name="factorLevel" value="Untreated"/>
+                        <param name="groups" value="primary:untreated"/>
+                    </repeat>
+                </repeat>
+            </conditional>
+            <section name="output_options">
+                <param name="output_selector" value_json="[]"/>
+            </section>
+            <assert_stderr>
+                <has_text text="Sample names must be unique, but more than one count file is named 'rep1', 'rep2'"/>
+            </assert_stderr>
+        </test>
     </tests>
     <help><![CDATA[
 .. class:: infomark
