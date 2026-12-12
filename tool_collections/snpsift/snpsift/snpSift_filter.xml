@@ -4,7 +4,12 @@
         <import>snpSift_macros.xml</import>
     </macros>
     <expand macro="requirements"/>
-    <expand macro="stdio"/>
+    <expand macro="stdio">
+        <regex match="org\.snpsift\.lang\.LangFactory\.compile" source="stderr" level="fatal"
+            description="Could not parse the filter expression. Write strings in single quotes (CHROM = 'chr1', not &quot;chr1&quot;)."/>
+        <regex match="(?m)^line \d+:\d+ (mismatched input|missing|extraneous input|no viable alternative|token recognition error)" source="stderr" level="fatal"
+            description="Syntax error in the filter expression (see the 'line N:M' message in the tool standard error). SnpSift understood only part of the expression, so the output would not match it."/>
+    </expand>
     <expand macro="version_command"/>
     <command><![CDATA[
 SnpSift -Xmx6G filter -f '$input' -e '$exprFile' $inverse
@@ -160,11 +165,39 @@ $filter_expression.expr#slurp
                 </assert_contents>
             </output>
         </test>
+        <test expect_failure="true" expect_exit_code="255">
+            <!-- Strings in double quotes cannot be parsed -->
+            <param name="input" ftype="vcf" value="test01.vcf"/>
+            <conditional name="filter_expression">
+                <param name="type" value="simple"/>
+                <param name="expr" value="(CHROM = &quot;19&quot;)"/>
+            </conditional>
+            <assert_stderr>
+                <has_text text="org.snpsift.lang.LangFactory.compile"/>
+            </assert_stderr>
+        </test>
+        <test expect_failure="true" expect_exit_code="0">
+            <!-- SnpSift recovers from this syntax error, exits with 0 and applies only the first comparison -->
+            <param name="input" ftype="vcf" value="test01.vcf"/>
+            <conditional name="filter_expression">
+                <param name="type" value="simple"/>
+                <param name="expr" value="(CHROM = '19') and (POS &gt; 1000)"/>
+            </conditional>
+            <assert_stderr>
+                <has_text text="mismatched input 'and'"/>
+            </assert_stderr>
+        </test>
     </tests>
     <help><![CDATA[
 **SnpSift filter**
 
 This tool provides a flexible solution for filtering the variants in a VCF input dataset through the use of arbitrary, possibly rather complex expressions.
+
+Write string values in single quotes (``'chr1'``; double quotes are not accepted).
+
+``exists`` and ``na`` apply to everything that follows them, so put such a term in parentheses when it is followed by ``&`` or ``|``: ``(na FILTER) | (FILTER = 'PASS')``. Without the parentheses, ``na FILTER | FILTER = 'PASS'`` fails with ``Cannot peroform '|' between String and Flag``.
+
+The job fails when SnpSift reports a syntax error in the expression (for example ``and`` instead of ``&``, or an unbalanced parenthesis), because SnpSift would otherwise apply only the part of the expression that it understood.
 
 Some examples:
 
