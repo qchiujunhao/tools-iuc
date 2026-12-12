@@ -12,12 +12,29 @@
     <configfiles>
         <configfile name="script_file"><![CDATA[
 @CMD_imports@
+import sys
+
 import pandas as pd
 from scipy import io
 
 pd.options.display.precision = 15
 
 adata = ad.read_h5ad('$input', backed='r')
+
+
+def require(section, name, attr, keys):
+    """Exit with a clear message if adata.<attr> lacks any of the keys."""
+    missing = [key for key in keys if key not in getattr(adata, attr)]
+    if missing:
+        available = ' '.join(
+            'Available %s keys: %s.' % (a, ', '.join(map(repr, getattr(adata, a).keys())) or 'none')
+            for a in dict.fromkeys([section, attr])
+        )
+        sys.exit(
+            "Cannot inspect %s '%s': the input has no %s %s. %s"
+            % (section, name, attr, ', '.join(map(repr, missing)), available)
+        )
+
 
 #if $inspect.info == 'general'
 with open('$general', 'w', encoding="utf-8") as f:
@@ -43,15 +60,19 @@ pd.DataFrame(X).to_csv('$chunk_X', sep='\t')
 
 #else if $inspect.info == 'uns'
     #if $inspect.uns_info == 'neighbors'
+require('uns', 'neighbors', 'obsp', ['connectivities', 'distances'])
 io.mmwrite('uns_neighbors_connectivities.mtx', adata.obsp['connectivities'])
 io.mmwrite('uns_neighbors_distances.mtx', adata.obsp['distances'])
     #else if $inspect.uns_info == 'paga'
+require('uns', 'paga', 'uns', ['paga'])
 io.mmwrite('uns_paga_connectivities.mtx', adata.uns['paga']['connectivities'])
 io.mmwrite('uns_paga_connectivities_tree.mtx', adata.uns['paga']['connectivities_tree'])
     #else if $inspect.uns_info == 'pca'
+require('uns', 'pca', 'uns', ['pca'])
 pd.DataFrame(adata.uns['pca']['variance']).to_csv("$uns_pca_variance", sep="\t", index = False)
 pd.DataFrame(adata.uns['pca']['variance_ratio']).to_csv("$uns_pca_variance_ratio", sep="\t", index = False)
     #else if $inspect.uns_info == 'rank_genes_groups'
+require('uns', 'rank_genes_groups', 'uns', ['rank_genes_groups'])
 pd.DataFrame(adata.uns['rank_genes_groups']['logfoldchanges']).to_csv("$uns_rank_genes_groups_logfoldchanges", sep="\t", index = False)
 pd.DataFrame(adata.uns['rank_genes_groups']['names']).to_csv("$uns_rank_genes_groups_names", sep="\t", index = False)
 pd.DataFrame(adata.uns['rank_genes_groups']['pvals']).to_csv("$uns_rank_genes_groups_pvals", sep="\t", index = False)
@@ -60,6 +81,9 @@ pd.DataFrame(adata.uns['rank_genes_groups']['scores']).to_csv("$uns_rank_genes_g
     #end if
 
 #else if $inspect.info == 'obsm'
+    #if $inspect.obsm_info != 'X_draw_graph'
+require('obsm', '$inspect.obsm_info', 'obsm', ['$inspect.obsm_info'])
+    #end if
     #if $inspect.obsm_info == 'X_pca'
 pd.DataFrame(adata.obsm['X_pca']).to_csv("$obsm_X_pca", sep="\t", index = False)
     #else if $inspect.obsm_info == 'X_umap'
@@ -76,6 +100,7 @@ pd.DataFrame(adata.obsm['X_diffmap']).to_csv("$obsm_X_diffmap", sep="\t", index 
 
 #else if $inspect.info == 'varm'
     #if $inspect.varm_info == 'PCs'
+require('varm', 'PCs', 'varm', ['PCs'])
 pd.DataFrame(adata.varm['PCs']).to_csv("$varm_PCs", sep="\t", index = False)
     #end if
 
@@ -322,6 +347,17 @@ pd.DataFrame(adata.varm['PCs']).to_csv("$varm_PCs", sep="\t", index = False)
                 </assert_contents>
             </output>
         </test>
+        <test expect_failure="true">
+            <!-- test 7b: uns, neighbors, but no neighborhood graph in the input -->
+            <param name="input" value="krumsiek11.h5ad"/>
+            <conditional name="inspect">
+                <param name="info" value="uns"/>
+                <param name="uns_info" value="neighbors"/>
+            </conditional>
+            <assert_stderr>
+                <has_text text="Cannot inspect uns 'neighbors': the input has no obsp 'connectivities', 'distances'. Available uns keys: 'highlights', 'iroot'. Available obsp keys: none."/>
+            </assert_stderr>
+        </test>
         <test expect_num_outputs="2">
             <!-- test 8: uns, paga -->
             <param name="input" value="tl.paga.neighbors_gauss_braycurtis.recipe_weinreb17.paul15_subsample.h5ad"/>
@@ -514,6 +550,17 @@ pd.DataFrame(adata.varm['PCs']).to_csv("$varm_PCs", sep="\t", index = False)
                     <has_n_columns n="15"/>
                 </assert_contents>
             </output>
+        </test>
+        <test expect_failure="true">
+            <!-- test 15b: obsm_info, X_umap, but no UMAP coordinates in the input -->
+            <param name="input" value="pp.pca.krumsiek11.h5ad"/>
+            <conditional name="inspect">
+                <param name="info" value="obsm"/>
+                <param name="obsm_info" value="X_umap"/>
+            </conditional>
+            <assert_stderr>
+                <has_text text="Cannot inspect obsm 'X_umap': the input has no obsm 'X_umap'. Available obsm keys: 'X_pca'."/>
+            </assert_stderr>
         </test>
         <test expect_num_outputs="1">
             <!-- test 16: varm_info, PCs -->
