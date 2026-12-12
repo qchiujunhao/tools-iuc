@@ -1,4 +1,4 @@
-<tool id="EMBOSS: fuzznuc37" name="fuzznuc" version="5.0.3">
+<tool id="EMBOSS: fuzznuc37" name="fuzznuc" version="5.0.4">
   <description>Nucleic acid pattern search</description>
   <expand macro="bio_tools" />
   <macros>
@@ -62,7 +62,6 @@
       <option value="motif">Motif</option>
       <option value="regions">Regions</option>
       <option value="simple">SRS Simple</option>
-      <option value="fuzznuc">Fuzznuc Output File</option>
       <option value="srs">SRS</option>
       <option value="table">Table</option>
       <option value="tagseq">TagSeq</option>

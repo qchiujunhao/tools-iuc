@@ -1,4 +1,4 @@
-<tool id="EMBOSS: antigenic1" name="antigenic" version="@VERSION@.1">
+<tool id="EMBOSS: antigenic1" name="antigenic" version="@VERSION@.2">
   <description>Predicts potentially antigenic regions of a protein sequence, using the method of Kolaskar and Tongaonkar.</description>
   <expand macro="bio_tools" />
   <macros>
@@ -26,7 +26,6 @@
       <option value="srs">SRS</option>
       <option value="table">Table</option>
       <option value="tagseq">Tagseq</option>
-      <option value="antigenic">Antigenic Output File</option>
     </param>
   </inputs>
   <outputs>
