@@ -223,6 +223,36 @@ whitelist = r"^([c0-9\+\-\*\/\(\)\.\'\"><=,:! ]|%s|%s|%s|%s)*$" % (
     '|'.join(string_and_list_methods)
 )
 valid_pat = re.compile(whitelist)
+
+
+def invalid_expression_message(expr_string):
+    # Report the words and characters that the whitelist rejects, then list
+    # what is allowed.
+    rejected = []
+    for token in re.findall(r'\w+|\S', expr_string):
+        if not valid_pat.match(token) and token not in rejected:
+            rejected.append(token)
+    msg = 'Invalid expression: "%s".' % expr_string
+    if rejected:
+        msg += ' Not allowed: %s.' % ', '.join(rejected)
+    msg += (
+        ' Expressions may contain only column references (c1, c2, ...), '
+        'numbers, spaces, the characters + - * / ( ) . \' " < > = , : !, '
+        'the operators %s, the functions %s, %s, and string/list methods '
+        '(e.g. c1.upper()). Letters inside quoted strings are checked, too. '
+        'Other Python keywords (e.g. if, else) are not allowed.' % (
+            ', '.join(operators.split('|')),
+            ', '.join(dict.fromkeys(builtin_and_math_functions.split('|'))),
+            imported_numpy_function
+        )
+    )
+    msg += (
+        ' Characters that Galaxy does not pass through to this tool, such as '
+        '[ ] % & | { } ;, are replaced with X before the expression is checked.'
+    )
+    return msg
+
+
 ops = []
 num_cols = in_columns
 for ac in actions:
@@ -235,7 +265,7 @@ for ac in actions:
             'Required format: EXPR;[COL_ADD_SPEC];[COL_NAME]' % ac
         )
     if not valid_pat.match(expr_string):
-        sys.exit('Invalid expression: "%s"' % expr_string)
+        sys.exit(invalid_expression_message(expr_string))
     try:
         expr_lambda = eval('lambda %s: %s' % (col_str, expr_string))
     except Exception as e:
@@ -317,13 +347,15 @@ with open(args.input, encoding='utf-8') as fh, \
 
     # read data, skipping empty and comment lines, and perform computations
     # that will result in new columns
-    for i, line in enumerate(fh):
+    # i is the 1-based line number in the input file, including any header
+    first_data_line = True
+    for i, line in enumerate(fh, start=2 if args.header else 1):
         total_lines += 1
         line = line.rstrip('\n')
         if not line or line.startswith('#'):
             skipped_lines += 1
             if not invalid_line:
-                first_invalid_line = i + 1
+                first_invalid_line = i
                 invalid_line = line
             continue
         fields = line.split('\t')
@@ -331,11 +363,17 @@ with open(args.input, encoding='utf-8') as fh, \
             try:
                 typed_fields = cast_types(fields)
             except ValueError as e:
-                sys.exit(
+                msg = (
                     'Failed to convert some of the columns in line #%d to their '
                     'expected types.  The error was: "%s" for the line: "%s"'
                     % (i, str(e), line)
                 )
+                if first_data_line and not args.header:
+                    msg += (
+                        '  If this is a header line with column names, set '
+                        '"Input has a header line with column names?" to Yes.'
+                    )
+                sys.exit(msg)
         else:
             # A "suspicious" line with less or more fields than expected
             # Type-casting for it might fail or not, but it is pointless to
@@ -347,6 +385,7 @@ with open(args.input, encoding='utf-8') as fh, \
             # situation handled according to the non-computable settings in
             # effect.
             typed_fields = fields[:]
+        first_data_line = False
         for fun, col_idx, mode, col_name, ex in ops:
             try:
                 try:
@@ -374,7 +413,7 @@ with open(args.input, encoding='utf-8') as fh, \
                     # for this line
                     skipped_lines += 1
                     if not invalid_line:
-                        first_invalid_line = i + 1
+                        first_invalid_line = i
                         invalid_line = line
                     break
                 if args.keep_non_computable:

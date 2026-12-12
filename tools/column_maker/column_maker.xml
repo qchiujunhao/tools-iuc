@@ -1,4 +1,4 @@
-<tool id="Add_a_column1" name="Compute" version="2.1+galaxy0" profile="23.0">
+<tool id="Add_a_column1" name="Compute" version="2.1+galaxy1" profile="23.0">
     <description>on rows</description>
     <macros>
         <xml name="compute_repeat">
@@ -325,6 +325,20 @@ ${expr.cond};${expr.add_column.pos}${expr.add_column.mode};
                 <has_text text="syntax error during parsing." />
             </assert_stderr>
         </test>
+        <!-- Test failure on expressions rejected by the whitelist -->
+        <test expect_failure="true">
+            <conditional name="ops">
+                <repeat name="expressions">
+                    <param name="cond" value="c4 if c5 &gt; 0 else 'none'"/>
+                </repeat>
+            </conditional>
+            <param name="input" value="1.bed" ftype="bed" />
+            <assert_stderr>
+                <has_text text="Not allowed: if, else, none." />
+                <has_text text="the operators is, not, or, and" />
+                <has_text text="are replaced with X before the expression is checked" />
+            </assert_stderr>
+        </test>
         <!-- Test failure on expression NameErrors -->
         <test expect_failure="true">
             <conditional name="ops">
@@ -361,6 +375,34 @@ ${expr.cond};${expr.add_column.pos}${expr.add_column.mode};
                 <has_text text="division by zero" />
             </assert_stderr>
         </test>
+        <!-- Test that error messages report line numbers in the input,
+        counting the header line -->
+        <test expect_failure="true">
+            <conditional name="ops">
+                <param name="header_lines_select" value="yes" />
+                <repeat name="expressions">
+                    <param name="cond" value="c3 / 0"/>
+                    <param name="new_column_name" value="ratio" />
+                </repeat>
+            </conditional>
+            <param name="input" value="1.header.tsv" ftype="tabular" />
+            <assert_stderr>
+                <has_text text="on line #2:" />
+            </assert_stderr>
+        </test>
+        <!-- Test hint about an undeclared header line -->
+        <test expect_failure="true">
+            <conditional name="ops">
+                <repeat name="expressions">
+                    <param name="cond" value="c4*1."/>
+                </repeat>
+            </conditional>
+            <param name="input" value="1.header.tsv" ftype="tabular" />
+            <assert_stderr>
+                <has_text text="columns in line #1 to their expected types" />
+                <has_text text="If this is a header line with column names" />
+            </assert_stderr>
+        </test>
         <!-- Test keep-non-computable prevents failure -->
         <test>
             <conditional name="ops">
@@ -394,7 +436,7 @@ Several expressions can be specified and will be applied sequentially to each ro
 
 - Columns are referenced with **c** and a **number**. For example, **c1** refers to the first column of a tab-delimited file
 
-- Basic arithmetic operations are supported: addition (``+``), subtraction (``-``), multiplication (``*``), division (``/``), modulo (``%``), exponentiation (``**``), floor division (``//``)
+- Basic arithmetic operations are supported: addition (``+``), subtraction (``-``), multiplication (``*``), division (``/``), exponentiation (``**``), floor division (``//``). The modulo operator ``%`` is not accepted (the function ``fmod`` is available)
 
 - The following built-in Python functions are available for use in expressions::
 
